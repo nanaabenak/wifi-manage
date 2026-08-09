@@ -1,0 +1,25 @@
+# Local infrastructure helpers (NetManager V1.5)
+# Usage: docker compose up -d postgres
+# Does not replace V1.00 SQLite unless you point DATABASE_URL at this instance.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: netmanager-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: netmanager
+      POSTGRES_USER: netmanager
+      POSTGRES_PASSWORD: netmanager
+    ports:
+      - "5432:5432"
+    volumes:
+      - netmanager_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U netmanager -d netmanager"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  netmanager_pgdata:

@@ -1,0 +1,49 @@
+# Render blueprint — not auto-deployed until connected in Render dashboard.
+# Backend + worker share the same repo; database is external Supabase PostgreSQL.
+
+services:
+  - type: web
+    name: netmanager-api
+    runtime: python
+    plan: starter
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: WORKER_ENABLED
+        value: "false"
+      - key: RUIJIE_ENABLED
+        value: "false"
+      - key: PAYSTACK_ENABLED
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+
+  - type: worker
+    name: netmanager-worker
+    runtime: python
+    plan: starter
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # Entry module lands with M6+ job implementation; placeholder documents intent.
+    startCommand: python -c "print('Worker placeholder — enable after app.jobs.worker exists'); import time; time.sleep(3600)"
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: WORKER_ENABLED
+        value: "true"
+      - key: RUIJIE_ENABLED
+        value: "false"
+      - key: PAYSTACK_ENABLED
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        sync: false

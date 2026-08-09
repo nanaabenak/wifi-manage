@@ -1,0 +1,54 @@
+# NetManager — root gitignore (V1.5 infra)
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+!**/.env.example
+backend/.env
+frontend/.env
+scripts/ruijie-tests/.env
+
+# Python
+**/__pycache__/
+**/*.py[cod]
+**/*.egg-info/
+.venv/
+backend/venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+coverage.xml
+
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.local
+npm-debug.log*
+
+# Data & uploads (local)
+backend/data/
+backend/uploads/
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE / OS
+.DS_Store
+.idea/
+*.swp
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Lab / infra local
+scripts/ruijie-tests/.venv/
+scripts/ruijie-tests/results/*.json
+!scripts/ruijie-tests/results/.gitkeep
+
+# Docker
+postgres_data/
