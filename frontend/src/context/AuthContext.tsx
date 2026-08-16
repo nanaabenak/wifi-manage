@@ -37,6 +37,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
+    // Best-effort server-side revocation; local state is cleared either way.
+    api.post('/auth/logout', {}).catch(() => undefined);
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
     setToken(null);

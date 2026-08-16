@@ -120,16 +120,48 @@ Safe **now** as scaffolding / documentation-aligned work that does **not** claim
 
 Not “safe to claim complete”: anything that marks customer access revoked/restored in Ruijie without lab evidence from BLOCKERS.
 
+**Implementation status (Agent 9):** items 1, 2, 5, 9, and 10 of this list are built in
+`backend/app/providers/network/ruijie/` — see [`RUIJIE_PROVIDER.md`](./RUIJIE_PROVIDER.md).
+
+**Implementation status (Agent 10):** items 4 (plan → package binding) and 6 (outbox /
+audit events) are consumed by subscription provisioning — see
+[`PROVISIONING.md`](./PROVISIONING.md). Because BLOCKER 2 is unproven,
+`RUIJIE_CUSTOM_VOUCHER_CODES` defaults to **false** and customer-chosen codes fall back to
+Ruijie-generated ones instead of being faked. Verification status of every capability below
+is unchanged: the code exists, the lab evidence does not.
+Writes require `RUIJIE_ALLOW_MUTATIONS=true` (default false) and undocumented
+capabilities are refused in code. No row above changes verification level: the
+provider is tested only against mocked responses.
+
+**Implementation status (Agent 11):** items 7 (STA client list) and 8 (traffic counters) are
+consumed by the synchronization job — see [`TRAFFIC_SYNC.md`](./TRAFFIC_SYNC.md). The job is
+gated by `RUIJIE_LIVE_STA_SYNC` (default false) and only ever reads. Two matrix unknowns are
+handled explicitly rather than assumed away: STA → voucher/account correlation is optional in
+the mapping chain (a MAC that resolves to nobody is stored unattributed), and counter units
+stay unconverted while `RUIJIE_TRAFFIC_UNIT=unknown`, so no MB figure is invented. Verification
+tests 12–16 remain BLOCKED; the code is exercised against mocks only.
+
+**Implementation status (Agent 12):** enforcement consumes only what this matrix supports — see
+[`ENFORCEMENT.md`](./ENFORCEMENT.md). Quota and expiry cutoff are NetManager-owned and always
+applied. Network revocation uses **account delete §2.4.2 only**, behind `RUIJIE_ACCOUNT_DELETE_REVOKE`
+and `RUIJIE_ALLOW_MUTATIONS` (both default false); for vouchers the code returns
+`mechanism="not_documented"` and says so in the audit event, the admin API, and
+`subscription.last_error` rather than reporting a revoke that did not happen. Client disconnect is
+reported unsupported unless `RUIJIE_CLIENT_KICK` is on. Restoration adds a read-back verification
+through the documented list APIs (§2.3.3 / §2.4.3), and distinguishes "the provider says it is
+absent" from "the provider could not be reached". Blockers 4–8 are unchanged; the code is
+exercised against mocks only.
+
 ---
 
 ## Mapping to Agent Rules
 
-| Agent Rules step | Matrix reality |
-| --- | --- |
-| Mark subscription quota exhausted / expired in NetManager | Safe (NetManager-owned). |
-| Revoke/disable network access via verified Ruijie mechanism | **Not verified**; vouchers lack disable/delete API; accounts may delete after lab proof. |
-| Disconnect active clients where supported | **Not documented** as REST → treat as unsupported unless lab finds another channel. |
-| Provision/reactivate after confirmed payment | Documented create/update/customerCreate paths — **require lab** before production. |
+| Agent Rules step | Matrix reality | Code |
+| --- | --- | --- |
+| Mark subscription quota exhausted / expired in NetManager | Safe (NetManager-owned). | Implemented |
+| Revoke/disable network access via verified Ruijie mechanism | **Not verified**; vouchers lack disable/delete API; accounts may delete after lab proof. | Account delete behind flags; voucher revoke refused as undocumented |
+| Disconnect active clients where supported | **Not documented** as REST → treat as unsupported unless lab finds another channel. | Attempted only behind `RUIJIE_CLIENT_KICK`; otherwise reported unsupported |
+| Provision/reactivate after confirmed payment | Documented create/update/customerCreate paths — **require lab** before production. | Restoration gate with read-back verification |
 
 ---
 

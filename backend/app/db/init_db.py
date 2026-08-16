@@ -7,6 +7,8 @@ from app.core.security import hash_password
 from app.db.session import SessionLocal, engine
 from app.models.base import Base
 from app.models.admin import AdminUser
+# Ensure V1.5 metadata is registered for create_all / Alembic
+import app.models  # noqa: F401
 
 logger = logging.getLogger(__name__)
 

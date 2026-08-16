@@ -135,6 +135,19 @@ Customer taps Disconnect on device
             session ends when client goes idle/offline
 ```
 
+### Free a slot for a third device
+
+```text
+Third device refused (409 device_limit, response lists the two active devices)
+    → customer picks one and taps Release
+    → kick attempted if ruijie.client_kick, else skipped
+    → slot freed in NetManager (status=offline), response says whether the
+      network session was actually terminated (it is not, today)
+    → third device accepted
+```
+
+Implemented in [`ENFORCEMENT.md`](./ENFORCEMENT.md) §6.
+
 ---
 
 ## 8. Expiration & quota exhaustion (customer experience)
@@ -159,6 +172,8 @@ Scanner marks expired
 ```
 
 Customer cannot browse without portal auth; NetManager also refuses to show credentials as active.
+
+Implemented in [`ENFORCEMENT.md`](./ENFORCEMENT.md): both conditions are independent, cutoff runs on the background scheduler rather than on page load, `GET /subscriptions/{id}/access` carries the exhausted state and the renewal offer, and a cut-off subscription refuses new devices. Revocation uses only documented Ruijie mechanisms — for vouchers there are none, so the voucher stays usable on the network until its package quota/period ends.
 
 ---
 

@@ -23,7 +23,7 @@ Current lab readiness is **BLOCKED** (no AppID/credentials; disconnect API undoc
 | Capability flag (config) | Default until lab PASS |
 | --- | --- |
 | `ruijie.enabled` | `false` |
-| `ruijie.custom_voucher_codes` | `true` *(documented API; still lab-gated)* |
+| `ruijie.custom_voucher_codes` | `false` *(documented API, unverified format/charset — verification test 3)* |
 | `ruijie.account_delete_revoke` | `false` |
 | `ruijie.voucher_delete` | `false` *(not documented)* |
 | `ruijie.client_kick` | `false` *(not documented)* |
@@ -187,7 +187,8 @@ NetworkAccessProvider
   health()
 ```
 
-`RuijieCloudProvider` implements mapped Open API calls from notes.  
+`RuijieCloudProvider` implements mapped Open API calls from notes
+(`providers/network/ruijie/`, see [`RUIJIE_PROVIDER.md`](./RUIJIE_PROVIDER.md)).  
 `RecordingProvider` / feature-flag wrapper: persists `provider_outbox` rows when live call disallowed.
 
 **Voucher code policy**
@@ -195,6 +196,10 @@ NetworkAccessProvider
 1. If `ruijie.custom_voucher_codes` and lab PASS: accept customer mnemonic → normalize to Ruijie format `xxxx-xxxx` or `xxxx-xxxx-xxxx` via formatter; call `customerCreate`.
 2. Else: generate memorable NetManager display code + provision Ruijie `voucher/create` (system `codeNo`); store **both** (`display_code`, `provider_code`).
 3. Never invent disable/delete voucher API.
+
+Implemented in `services/provisioning.py` — see [`PROVISIONING.md`](./PROVISIONING.md).
+Lab is still BLOCKED, so path 2 is the active one and the requested code is kept in
+`custom_code_requested` with `custom_code_status=generated_fallback`.
 
 **Revoke policy (until lab clarifies)**
 
@@ -232,6 +237,8 @@ Worker retries with backoff; permanent failure alerts admin (does **not** silent
 
 `usage_snapshots` / `subscription_usage` store customer-facing totals; reconciliation job can compare imported MAC sums vs provider counters.
 
+**Implemented** in `services/usage_sync.py` — see [`TRAFFIC_SYNC.md`](./TRAFFIC_SYNC.md). Ruijie MAC → device → customer → active subscription → usage, with append-only samples in `subscription_traffic_records`, fingerprint dedupe, and per-session peak aggregation (counters are cumulative). Unresolved MACs are stored unattributed, never guessed. The V1.00 import stays the fallback via `recompute_usage_from_import()`, which reuses the V1.00 MAC-sum calculation.
+
 ### 4.6 Background jobs
 
 Replace sole reliance on process-local `import_task_store` for **new** work (keep V1.00 import tasks initially, migrate carefully).
@@ -239,13 +246,17 @@ Replace sole reliance on process-local `import_task_store` for **new** work (kee
 | Job | Schedule | Purpose |
 | --- | --- | --- |
 | `outbox_dispatcher` | every few seconds | Provider / Paystack side effects |
-| `subscription_expiry_scanner` | every minute | Time-based expire |
-| `quota_enforcer` | after usage sync / on event | Quota exhaustion |
-| `ruijie_sta_sync` | configurable | Online devices + traffic counters |
+| `subscription_expiry_scanner` | `EXPIRY_SCAN_SECONDS` | Time-based expire — **implemented** (`app/jobs/handlers/enforcement.py`) |
+| `quota_enforcer` | `EXPIRY_SCAN_SECONDS` + on usage update | Quota exhaustion — **implemented** |
+| `ruijie_sta_sync` | configurable (`STA_SYNC_SECONDS`) | Online devices + traffic counters — **implemented** (`app/jobs/`) |
 | `notification_delivery` | continuous | Email/SMS/in-app |
 | `paystack_reconciliation` | hourly | Missed webhooks |
 
 Prefer DB-backed queue (`job_runs` + `provider_outbox`) before introducing Redis; Redis optional later.
+
+Enforcement itself lives in `services/enforcement.py` — see [`ENFORCEMENT.md`](./ENFORCEMENT.md). Quota and expiry are independent cutoff conditions; NetManager-side cutoff, audit, notification and the renewal offer always happen, while network revocation uses only documented mechanisms (account delete §2.4.2 behind flags; vouchers have none) and disconnect is reported unsupported rather than claimed. Restoration passes a gate — confirmed payment → provisioning ACTIVE → provider read-back verification → active.
+
+Implemented as `app/jobs/` — `run_job()` records every attempt in `job_runs` (last attempt, last success, records processed/rejected, failures, duration) and `IntervalScheduler` runs daemon threads started from the app lifespan when `WORKER_ENABLED=true`, independent of any browser session. Admin control lives under `/api/v1/admin/jobs`.
 
 ---
 

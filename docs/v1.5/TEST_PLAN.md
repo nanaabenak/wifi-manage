@@ -115,13 +115,80 @@ Must remain green after each milestone:
 
 | Case | Expect |
 | --- | --- |
-| Fake provider success | outbox succeeded; credentials written |
-| Fake provider 5xx | retry then failed; sub `provider_status=failed` |
+| Fake provider success | credentials written; subscription ACTIVE (`tests/test_provisioning.py`) |
+| Fake provider 5xx / timeout | sub FAILED, payment preserved, retry succeeds |
+| Provision twice | provider called once; no duplicate resource |
+| Custom code with capability off | Ruijie-generated fallback, `custom_code_status=generated_fallback` |
 | `ruijie.enabled=false` | RecordingProvider; no HTTP |
 | Token `code=4` fixture | refresh then retry once |
 | Capability kick false | skip kick command |
 
 Contract fixtures derived from API Manual examples (sanitized) under `backend/tests/fixtures/ruijie/`.
+
+---
+
+## 5b. Client & traffic sync tests (`tests/test_usage_sync.py`)
+
+| Case | Expect |
+| --- | --- |
+| New MAC | device created on the mapped subscription, marked online |
+| Existing MAC | updated in place; no duplicate device row |
+| MAC mapping via portal identity | `userName` → credential → subscription |
+| Known MAC after renewal | usage follows the customer's current subscription |
+| Unknown MAC / unknown identity | stored with `subscription_id=NULL`; never guessed |
+| Multiple devices | 3 GB + 2 GB = 5 GB on the subscription |
+| Cumulative counters | repolling a session does not double count; new session adds |
+| Duplicate traffic | identical sample stored once (fingerprint), counted as duplicate |
+| Missing MAC / counters / malformed row | rejected with a reason; presence still recorded |
+| Unverified counter unit | sample stored raw, worth 0 MB, `used_mb` unchanged |
+| Paging | stops on the first partial page |
+| Job run | records attempt, success, duration, processed/rejected counters |
+| Sync failure | run `failed` with error; no traffic written |
+| Timeout | run `failed`; previously computed usage intact |
+| Retry | next run succeeds; `failure_count` retained in status |
+| Capability disabled | run `succeeded` with `skipped_reason`, rows 0 |
+| Scheduler | interval read from `STA_SYNC_SECONDS`; no threads when `WORKER_ENABLED=false` |
+| Manual import fallback | `traffic_logs` MAC sums produce an `import_mac_sum` snapshot |
+| Isolation | live sync writes no `traffic_logs` rows |
+
+Admin job endpoints and their authorization are covered in `tests/test_v15_api.py`.
+
+---
+
+## 5c. Enforcement tests (`tests/test_enforcement.py`)
+
+| Case | Expect |
+| --- | --- |
+| Exact quota limit (`used == quota`) | cutoff to `quota_exhausted`, one notification, one audit event |
+| Exceeded quota | cutoff; `remaining_mb` negative |
+| Under quota | no state change, no audit event |
+| Expiry (`now >= ends_at`) | cutoff to `expired` |
+| Unlimited plan | quota never triggers; expiry still does |
+| Simultaneous expiry + quota | both reasons audited; status `expired` (time outranks data) |
+| Exhausted then expires | escalates to `expired` |
+| Repeated enforcement | second call `changed=False`; one audit, one notification, one Ruijie call |
+| Voucher revoke | `mechanism=not_documented`, `performed=False`, cutoff still applied |
+| Account revoke | documented delete called once; `provider_status=revoked` |
+| Revoke capability off | intent recorded; `revoke_pending` |
+| Failed Ruijie enforcement | `enforcement.revoke_failed` audited, error stored, customer still cut off |
+| Admin retry revoke | forced retry succeeds after an earlier failure |
+| Disconnect unsupported | `supported=False`, device status untouched |
+| Disconnect enabled | kick attempted, device `disconnect_requested` |
+| Expiry / quota jobs | enforce with no request involved; each scans only its own condition |
+| Repeated scan | second scan enforces nothing |
+| Successful restoration | verified read-back → `active`, `access_restored` notification |
+| Failed restoration (absent credential) | refused **and** demoted to `pending_provision` / FAILED |
+| Restoration on payment record alone | refused (`payment_unconfirmed`) |
+| Restoration before provisioning | refused (`not_provisioned`) |
+| Verification unsupported / transport error | allowed but recorded as unverified; credential not condemned |
+| Third-device attempt | `409 device_limit` naming the occupied slots |
+| Device release | slot freed, `network_disconnected=False`, third device then accepted |
+| Release with kick enabled | kick attempted, `network_disconnected=True` |
+| Cut-off subscription | new device refused (`subscription_inactive`, `can_renew`) |
+| Access state | exhausted status, reasons, renewal offer, honest capability flags |
+
+Endpoint behaviour and authorization are covered in `tests/test_v15_api.py`
+(`test_enforcement_endpoints`, plus device limit/release in the pipeline test).
 
 ---
 

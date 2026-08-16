@@ -2,7 +2,7 @@ from datetime import datetime, date
 from typing import Optional, List
 import json
 
-from sqlalchemy import Date, Float, ForeignKey, Index, String, Text, JSON
+from sqlalchemy import Date, Float, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
@@ -50,9 +50,7 @@ class Voucher(Base, TimestampMixin):
         """Set MAC addresses from list."""
         self.mac_addresses = json.dumps(macs) if macs else None
 
-    __table_args__ = (
-        Index("ix_vouchers_status", "status"),
-    )
+    # status already indexed via mapped_column(index=True)
 
     def recalculate(self):
         """Recalculate derived fields based on quota and used_gb."""

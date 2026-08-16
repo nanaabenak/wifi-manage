@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel
 from typing import Optional
 
@@ -25,6 +27,6 @@ class AdminUserResponse(BaseModel):
     username: str
     role: str
     must_change_password: bool
-    last_login: Optional[str] = None
+    last_login: Optional[datetime] = None
 
     model_config = {"from_attributes": True}

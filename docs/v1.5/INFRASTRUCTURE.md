@@ -265,7 +265,7 @@ Documented job classes (from Architecture; implemented in later milestones):
 | `HOST` / `PORT` | Bind (Render sets `PORT`) |
 | `CORS_ORIGINS` | Comma-separated allowed FE origins |
 | `APP_ENV` | `development` \| `staging` \| `production` |
-| `CREDENTIALS_FERNET_KEY` | Encrypt stored network credentials at rest (when feature lands) |
+| `CREDENTIALS_FERNET_KEY` | Encrypts stored network credentials at rest; **required** before account provisioning can store a password |
 | `DEFAULT_ADMIN_USERNAME` / `DEFAULT_ADMIN_PASSWORD` | Seed only; force change in prod |
 | `OWNER_SHARE_PERCENT` | Accounting default (future) |
 
@@ -307,10 +307,16 @@ Lab scripts additionally use `scripts/ruijie-tests/.env` (gitignored) — never 
 
 | Variable | Purpose |
 | --- | --- |
-| `WORKER_ENABLED` | `true` on worker dyno |
+| `WORKER_ENABLED` | `true` on worker dyno — starts the interval scheduler (`app/jobs/`) |
 | `OUTBOX_POLL_SECONDS` | Dispatcher interval |
-| `EXPIRY_SCAN_SECONDS` | Expiry scanner interval |
-| `STA_SYNC_SECONDS` | STA sync interval |
+| `EXPIRY_SCAN_SECONDS` | Interval for both enforcement jobs — expiry scanner and quota enforcer ([`ENFORCEMENT.md`](./ENFORCEMENT.md)) |
+| `STA_SYNC_SECONDS` | STA sync interval (re-read each tick) |
+| `RUIJIE_SYNC_PAGE_SIZE` / `RUIJIE_SYNC_MAX_PAGES` | STA paging bounds |
+| `RUIJIE_TRAFFIC_UNIT` | `unknown` \| `bytes` \| `kb` \| `mb` \| `gb` — see [`TRAFFIC_SYNC.md`](./TRAFFIC_SYNC.md) |
+
+The scheduler currently runs inside the API process; setting `WORKER_ENABLED=true` on more
+than one replica means each replica syncs. Run it on exactly one process until a leader
+lock exists.
 
 ### 10.8 Example files in repo
 
@@ -390,17 +396,15 @@ Do **not** rewrite history unless explicitly ordered; rotating secrets after unt
 
 ## 13. Database migration workflow
 
-**Target (M0+):** Alembic in `backend/alembic/`.
+**Implemented:** Alembic in `backend/alembic/` — see [`DATABASE_MIGRATIONS.md`](./DATABASE_MIGRATIONS.md).
 
 | Env | Practice |
 | --- | --- |
-| Dev | `alembic upgrade head` against local Postgres or SQLite as supported |
-| Staging/Prod | Run migrations as Render **release command** or one-off job: `alembic upgrade head` **before** new traffic |
-| Supabase | Use the same Alembic revisions; optional SQL review in dashboard |
+| Dev | `docker compose up -d postgres` (host **5433**); `alembic upgrade head` |
+| Staging/Prod | Same Alembic revisions against Supabase; run as Render release/one-off **before** traffic |
+| SQLite V1.00 | `init_db()` `create_all` still adds tables on boot; stamp Alembic when aligning |
 
-**V1.00 today:** `init_db()` + opportunistic `ALTER` — remains until M0 replaces/guards it. Infrastructure must not break SQLite boot path now.
-
-**Data migration:** SQLite → Postgres export/import is a **separate ops task** (unresolved tooling choice: `pgloader`, custom script, or fresh prod with cutover).
+**Data migration:** SQLite → Postgres export/import remains a **separate** ops task (U5).
 
 ---
 
@@ -411,7 +415,7 @@ Do **not** rewrite history unless explicitly ordered; rotating secrets after unt
 3. CORS allowlist; no `*` with credentials in prod.  
 4. Webhook signature verification on Paystack (app milestone).  
 5. Supabase credentials only on backend/worker.  
-6. Encrypt provider credentials at rest (`CREDENTIALS_FERNET_KEY`).  
+6. Provider credentials are encrypted at rest with `CREDENTIALS_FERNET_KEY`; provisioning refuses to store a secret without it.  
 7. Admin default password must change; disable seed password in prod when possible.  
 8. Upload size limits and future object storage (S3/R2) before heavy prod use.  
 9. Ruijie tokens in query strings — prefer TLS-only logging redaction (lab sanitizer patterns).  

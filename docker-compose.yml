@@ -12,7 +12,8 @@ services:
       POSTGRES_USER: netmanager
       POSTGRES_PASSWORD: netmanager
     ports:
-      - "5432:5432"
+      # Host 5433 avoids clashing with a system Postgres on 5432
+      - "5433:5432"
     volumes:
       - netmanager_pgdata:/var/lib/postgresql/data
     healthcheck:
