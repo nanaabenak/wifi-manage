@@ -85,6 +85,7 @@ Fresh SQLite: prefer `alembic upgrade head` **or** boot once (`create_all`) then
 | --- | --- |
 | `7a2ab4aff0a5` | Baseline V1.00 tables + full V1.5 schema (additive) |
 | `b3f1c07d2a45` | `auth_sessions` + `password_reset_tokens` (see [`AUTHENTICATION.md`](./AUTHENTICATION.md)) |
+| `c8e4a91b3d70` | Payment state machine statuses + `transaction_reference` (see [`PAYMENT_STATE.md`](./PAYMENT_STATE.md)) |
 
 **Downgrade** of the baseline revision drops those tables — **never** run `alembic downgrade` against production data.
 

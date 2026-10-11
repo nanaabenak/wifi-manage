@@ -1,3 +1,5 @@
+"""Payment providers package."""
+
 from app.providers.payments.stub import (
     DisabledPaystackProvider,
     PaymentInitResult,

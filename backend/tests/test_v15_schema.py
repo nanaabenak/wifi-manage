@@ -109,7 +109,8 @@ def test_payment_idempotency(db, customer, voucher_plan):
         plan_id=voucher_plan.id,
         amount=Decimal("20.00"),
         method="manual",
-        status="initiated",
+        status="pending",
+        transaction_reference="ref-chk-1",
         idempotency_key="chk-1",
     )
     db.add(p1)
@@ -119,7 +120,8 @@ def test_payment_idempotency(db, customer, voucher_plan):
         plan_id=voucher_plan.id,
         amount=Decimal("20.00"),
         method="manual",
-        status="initiated",
+        status="pending",
+        transaction_reference="ref-chk-1b",
         idempotency_key="chk-1",
     )
     db.add(p2)
@@ -128,16 +130,17 @@ def test_payment_idempotency(db, customer, voucher_plan):
 
 
 def test_paystack_reference_unique(db, customer, voucher_plan):
-    for _ in range(2):
+    for i in range(2):
         db.add(
             Payment(
                 customer_id=customer.id,
                 plan_id=voucher_plan.id,
                 amount=Decimal("20.00"),
                 method="paystack",
-                status="initiated",
+                status="pending",
+                transaction_reference=f"tx-PSK-{i}",
                 paystack_reference="PSK-1",
-                idempotency_key=f"idemp-{_}",
+                idempotency_key=f"idemp-{i}",
             )
         )
     with pytest.raises(IntegrityError):

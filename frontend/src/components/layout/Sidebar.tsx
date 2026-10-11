@@ -1,11 +1,34 @@
 import { NavLink } from 'react-router-dom';
-import { Activity, Upload, ChevronLeft, ChevronRight, Wifi, Ticket } from 'lucide-react';
+import {
+  Activity,
+  Upload,
+  ChevronLeft,
+  ChevronRight,
+  Wifi,
+  Ticket,
+  Banknote,
+  LayoutDashboard,
+  Users,
+  CreditCard,
+  Wallet,
+  Cog,
+  ScrollText,
+  Layers,
+} from 'lucide-react';
 import { useSidebar } from './Layout';
 
 const navItems = [
+  { path: '/dashboard', label: 'Overview', icon: LayoutDashboard },
+  { path: '/customers', label: 'Customers', icon: Users },
+  { path: '/subscriptions', label: 'Subscriptions', icon: CreditCard },
+  { path: '/payments', label: 'Payments', icon: Banknote },
+  { path: '/plans', label: 'Plans', icon: Layers },
+  { path: '/accounting', label: 'Accounting', icon: Wallet },
+  { path: '/jobs', label: 'Jobs', icon: Cog },
+  { path: '/audit', label: 'Audit', icon: ScrollText },
   { path: '/uploads', label: 'Uploads', icon: Upload },
   { path: '/traffic', label: 'Traffic Logs', icon: Activity },
-  { path: '/vouchers', label: 'Voucher Management', icon: Ticket },
+  { path: '/vouchers', label: 'Vouchers', icon: Ticket },
 ];
 
 export default function Sidebar() {
@@ -45,7 +68,7 @@ export default function Sidebar() {
               NetManager
             </div>
             <div style={{ fontSize: 10, color: 'var(--color-surface-500)' }}>
-              Network Operations
+              Admin console
             </div>
           </div>
         )}

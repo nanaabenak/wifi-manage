@@ -20,7 +20,7 @@ export default function Login() {
     try {
       await login({ username, password });
       addToast('success', 'Welcome back!');
-      navigate('/');
+      navigate('/dashboard');
     } catch (err: any) {
       addToast('error', err.response?.data?.detail || 'Login failed');
     } finally {
@@ -101,7 +101,10 @@ export default function Login() {
           </form>
 
           <p className="text-center text-xs text-surface-400 mt-6">
-            Default: admin / admin123
+            Default: admin / admin123 ·{' '}
+            <a href="/c/login" className="text-primary-600 hover:underline">
+              Customer sign-in
+            </a>
           </p>
         </div>
       </div>

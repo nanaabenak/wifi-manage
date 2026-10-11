@@ -166,13 +166,46 @@ class ManualPaymentCreate(BaseModel):
     custom_code_requested: Optional[str] = None
 
 
+class ManualPaymentInstructionsOut(BaseModel):
+    """Public payment destination details (from backend config, not secrets)."""
+
+    title: str
+    payment_number: Optional[str] = None
+    payment_provider: Optional[str] = None
+    account_name: Optional[str] = None
+    account_number: Optional[str] = None
+    bank_name: Optional[str] = None
+    momo_number: Optional[str] = None
+    momo_name: Optional[str] = None
+    instructions: str
+    delivery_sla_hours: int = 24
+
+
+class VoucherLookupOut(BaseModel):
+    """Read-only public usage for a single voucher code — no PII or credentials."""
+
+    quota_mb: Optional[float] = None
+    used_mb: float
+    remaining_mb: Optional[float] = None
+    expires_at: Optional[datetime] = None
+    status: str
+
+
 class PaystackPaymentCreate(BaseModel):
     plan_id: int
     idempotency_key: Optional[str] = None
+    # Optional SPA return URL (e.g. https://app.example/c/payments/return)
+    callback_url: Optional[str] = None
 
 
 class PaymentReview(BaseModel):
     review_note: Optional[str] = None
+
+
+class PaymentReject(BaseModel):
+    """Rejection requires a reason for the audit trail."""
+
+    review_note: str = Field(min_length=1)
 
 
 class PaymentOut(BaseModel):
@@ -186,12 +219,26 @@ class PaymentOut(BaseModel):
     currency: str
     method: str
     status: str
+    transaction_reference: str
     paystack_reference: Optional[str] = None
     manual_reference: Optional[str] = None
     manual_note: Optional[str] = None
     review_note: Optional[str] = None
+    reviewer_admin_id: Optional[int] = None
+    reviewed_at: Optional[datetime] = None
     confirmed_at: Optional[datetime] = None
+    status_changed_at: Optional[datetime] = None
+    authorization_url: Optional[str] = None
     created_at: datetime
+
+
+class AdminPaymentOut(PaymentOut):
+    """Admin list/detail enrichment."""
+
+    customer_email: Optional[str] = None
+    customer_name: Optional[str] = None
+    plan_code: Optional[str] = None
+    plan_name: Optional[str] = None
 
 
 class CredentialOut(BaseModel):

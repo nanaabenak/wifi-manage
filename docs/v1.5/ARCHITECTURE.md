@@ -286,22 +286,27 @@ Same issuer possible with `role` + `sub` claims; harden `SECRET_KEY`.
 
 ## 6. Payment integration
 
+Canonical lifecycle is the channel-agnostic state machine in
+[`PAYMENT_STATE.md`](./PAYMENT_STATE.md)
+(`pending` → `processing` → `verified` → `provisioning` → `completed`).
+`verified` means money only — never auto-ACTIVE.
+
 ### 6.1 Paystack (automated)
 
-1. Customer selects plan → creates `payment` (`pending`) + Paystack initialize.
+1. Customer selects plan → creates `payment` (`pending`) + Paystack initialize → `processing`.
 2. Customer pays on Paystack.
-3. Webhook `charge.success` → signature verify → mark payment `confirmed`.
-4. Idempotent handler enqueues **provision** for subscription.
+3. Webhook `charge.success` → signature verify → `verified`.
+4. Idempotent handler starts `provisioning` for the subscription draft.
 5. Client also has verify endpoint as backup (never provision on unverified client claim alone).
 
 Secrets: `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY` in env.
 
 ### 6.2 Manual
 
-1. Customer submits reference/proof → payment `pending_review`.
+1. Customer submits reference/proof → payment `pending`.
 2. Admin approves/rejects with note.
-3. Approve → same provisioning pipeline as Paystack confirm.
-4. Reject → notify customer; no provision.
+3. Approve → `verified` then same provisioning pipeline as Paystack.
+4. Reject → `rejected`; notify customer; no provision.
 
 ---
 

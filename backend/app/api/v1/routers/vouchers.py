@@ -8,6 +8,8 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, get_current_user
+from app.core.errors import ServiceError, raise_http
+from app.core.rate_limit import voucher_lookup_rate_limit
 from app.crud.vouchers import (
     create_voucher,
     delete_voucher,
@@ -21,8 +23,37 @@ from app.crud.vouchers import (
     update_voucher,
 )
 from app.schemas.schemas import VoucherCreate, VoucherUpdate
+from app.schemas.v15 import VoucherLookupOut
+from app.services import voucher_lookup as voucher_lookup_service
 
 router = APIRouter(prefix="/vouchers", tags=["Vouchers"])
+
+_LOOKUP_NOT_FOUND = ServiceError(
+    "Voucher not found",
+    code="not_found",
+    status_code=404,
+)
+
+
+@router.get(
+    "/lookup",
+    response_model=VoucherLookupOut,
+    dependencies=[Depends(voucher_lookup_rate_limit)],
+)
+def lookup_voucher_usage(
+    code: str = Query(..., min_length=1, max_length=100),
+    db: Session = Depends(get_db),
+):
+    """
+    Public, read-only usage for a voucher code.
+
+    No auth. Does not return credentials, customer identity, or MACs.
+    Invalid / missing codes share one generic 404 (no format hints).
+    """
+    result = voucher_lookup_service.lookup_voucher_usage(db, code=code)
+    if result is None:
+        raise_http(_LOOKUP_NOT_FOUND)
+    return result
 
 
 @router.get("/stats")

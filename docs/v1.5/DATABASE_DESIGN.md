@@ -185,9 +185,22 @@ V1.00 `traffic_logs` remains for admin import path (fingerprint unique preserved
 
 ### 7.1 `payments`
 
-As designed, plus **`subscription_id`** nullable FK (links after sub creation). Unique `idempotency_key`; unique `paystack_reference`.
+Channel-agnostic lifecycle (see [`PAYMENT_STATE.md`](./PAYMENT_STATE.md)):
 
-JSON column stored as `metadata` (ORM attr `metadata_json`).
+`pending` → `processing` → `verified` → `provisioning` → `completed`, plus
+`rejected` / `failed` / `provisioning_failed`.
+
+| Column | Notes |
+| --- | --- |
+| `transaction_reference` | **unique, required** — idempotent create key across channels |
+| `idempotency_key` | **unique** — secondary client-supplied key |
+| `status_changed_at` | last transition timestamp |
+| `confirmed_at` | set when entering `verified` |
+| `subscription_id` | nullable link; VERIFIED does not imply ACTIVE |
+| `paystack_reference` / `manual_reference` | channel-specific optional fields |
+
+JSON column stored as `metadata` (ORM attr `metadata_json`). Alembic:
+`c8e4a91b3d70`.
 
 ### 7.2 `payment_webhook_events`
 
@@ -223,7 +236,7 @@ Delivered in Alembic revision (payments, subscriptions, devices, obligations, al
 
 ## 11. Migration strategy
 
-1. Alembic baseline + V1.5 in one revision `7a2ab4aff0a5`; auth tables in `b3f1c07d2a45`.
+1. Alembic baseline + V1.5 in one revision `7a2ab4aff0a5`; auth tables in `b3f1c07d2a45`; payment state machine in `c8e4a91b3d70`.
 2. Follow [`DATABASE_MIGRATIONS.md`](./DATABASE_MIGRATIONS.md) for local PG / Supabase.
 3. Never drop `traffic_logs` / legacy voucher columns without backup.
 4. `subscription_credentials.secret_encrypted` is app-level Fernet (`CREDENTIALS_FERNET_KEY`), written by `app/core/crypto.py`; provisioning refuses to store a secret without a key ([`PROVISIONING.md`](./PROVISIONING.md)).

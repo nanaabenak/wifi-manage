@@ -1,13 +1,13 @@
 import axios from 'axios';
 
-const API_BASE = '/api/v1';
+const envBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '');
+const API_BASE = envBase ? `${envBase}/api/v1` : '/api/v1';
 
 const api = axios.create({
   baseURL: API_BASE,
   headers: { 'Content-Type': 'application/json' },
 });
 
-// Request interceptor: attach JWT
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('auth_token');
   if (token) {
@@ -16,15 +16,21 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Response interceptor: handle 401
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
+      const path = window.location.pathname;
+      const onAuthPage =
+        path === '/login' ||
+        path === '/c/login' ||
+        path === '/c/register' ||
+        path === '/c/voucher-lookup';
       localStorage.removeItem('auth_token');
       localStorage.removeItem('auth_user');
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login';
+      if (!onAuthPage) {
+        const customerArea = path.startsWith('/c');
+        window.location.href = customerArea ? '/c/login' : '/login';
       }
     }
     return Promise.reject(error);

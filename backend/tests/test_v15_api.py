@@ -138,7 +138,7 @@ def test_plan_and_manual_payment_pipeline(client: TestClient):
     )
     assert r.status_code == 200, r.text
     payment_id = r.json()["id"]
-    assert r.json()["status"] == "pending_review"
+    assert r.json()["status"] == "pending"
 
     # idempotent
     r2 = client.post(
@@ -410,6 +410,7 @@ def test_accounting_payout_fifo(client: TestClient):
     assert dash["outstanding_payable"] == 20.0
 
 
-def test_paystack_webhook_stub(client: TestClient):
+def test_paystack_webhook_disabled_when_flag_off(client: TestClient):
+    """PAYSTACK_ENABLED=false (default in tests) → webhook refuses."""
     r = client.post("/api/v1/webhooks/paystack", content=b"{}")
     assert r.status_code == 503

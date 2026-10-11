@@ -71,6 +71,9 @@ def notify_and_audit(
     event_type: str,
     actor_type: str = "system",
     actor_id: Optional[str] = None,
+    entity_type: str = "notification",
+    entity_id: Optional[int | str] = None,
+    data: Optional[dict] = None,
 ) -> Notification:
     note = create_notification(
         db,
@@ -79,13 +82,16 @@ def notify_and_audit(
         body=body,
         event_type=event_type,
     )
+    payload = {"customer_id": customer_id, "title": title, "notification_id": note.id}
+    if data:
+        payload.update(data)
     record_audit(
         db,
         actor_type=actor_type,
         actor_id=actor_id,
         action=f"notification.{event_type}",
-        entity_type="notification",
-        entity_id=note.id,
-        data={"customer_id": customer_id, "title": title},
+        entity_type=entity_type,
+        entity_id=note.id if entity_id is None else entity_id,
+        data=payload,
     )
     return note

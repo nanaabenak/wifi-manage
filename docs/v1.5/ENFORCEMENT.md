@@ -90,9 +90,13 @@ not wait for a customer to open the PWA.
 | --- | --- | --- |
 | `subscription_expiry_scanner` | `EXPIRY_SCAN_SECONDS` (default 60) | expiry only |
 | `quota_enforcer` | `EXPIRY_SCAN_SECONDS` | quota only |
+| `subscription_alerts` | `EXPIRY_SCAN_SECONDS` | soft alerts only (no status change) |
 
-Both walk subscriptions in `active` or `quota_exhausted` and delegate to the same
-`enforce_subscription()`, so a subscription cannot be cut off two different ways.
+Both enforcement jobs walk subscriptions in `active` or `quota_exhausted` and
+delegate to the same `enforce_subscription()`, so a subscription cannot be cut
+off two different ways. Soft alerts (`quota_warning` / `quota_critical` /
+`quota_danger` / `expiry_approaching`) are separate — see
+[`JOBS.md`](./JOBS.md).
 Every run is recorded in `job_runs` with counts of what was enforced, revoked,
 left unrevoked, or failed. Quota is additionally enforced the moment usage is
 recorded (`services/usage.py` → `mark_quota_exhausted`), so the periodic scan is

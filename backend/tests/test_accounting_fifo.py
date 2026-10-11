@@ -25,7 +25,8 @@ def _confirmed_payment(db, customer, plan, *, amount: str, key: str) -> Payment:
         plan_id=plan.id,
         amount=Decimal(amount),
         method="manual",
-        status="confirmed",
+        status="verified",
+        transaction_reference=f"ref-{key}",
         idempotency_key=key,
         confirmed_at=utcnow(),
     )

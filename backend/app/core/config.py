@@ -1,11 +1,24 @@
-from pydantic_settings import BaseSettings
-from pathlib import Path
+"""Application settings — single source of truth.
+
+Import as: ``from app.core.config import settings``
+
+Do not define another Settings class in ``app.core.__init__`` (or elsewhere).
+"""
+
+from __future__ import annotations
+
 import os
+from pathlib import Path
+
+from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = "sqlite:///./data/network_manager.db"
+    # Optional alternate URL (e.g. Supabase direct). Prefer DATABASE_URL in code.
+    SUPABASE_DATABASE_URL: str = ""
+    DB_SSL_REQUIRE: bool = False
 
     # Security
     SECRET_KEY: str = "change-this-to-a-random-secret-key-in-production"
@@ -32,10 +45,12 @@ class Settings(BaseSettings):
     DEFAULT_ADMIN_USERNAME: str = "admin"
     DEFAULT_ADMIN_PASSWORD: str = "admin123"
 
-    # Quota Thresholds
+    # Quota Thresholds (soft alerts via subscription_alerts job)
     QUOTA_WARNING_THRESHOLD: float = 80.0
     QUOTA_CRITICAL_THRESHOLD: float = 90.0
     QUOTA_DANGER_THRESHOLD: float = 95.0
+    # Soft "ending soon" window before hard expiry enforcement
+    EXPIRY_WARNING_HOURS: float = 24.0
 
     # Import Settings
     IMPORT_CHUNK_SIZE: int = 5000
@@ -46,7 +61,6 @@ class Settings(BaseSettings):
     PAYSTACK_ENABLED: bool = False
     WORKER_ENABLED: bool = False
     OWNER_SHARE_PERCENT: float = 100.0
-    DB_SSL_REQUIRE: bool = False
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
 
     # Ruijie capability flags (lab-gated; defaults fail closed).
@@ -100,11 +114,35 @@ class Settings(BaseSettings):
     PAYSTACK_SECRET_KEY: str = ""
     PAYSTACK_PUBLIC_KEY: str = ""
     PAYSTACK_WEBHOOK_SECRET: str = ""
+    # Public origin of the SPA/API used for Paystack callback_url (no trailing slash)
+    PUBLIC_API_BASE_URL: str = ""
+
+    # Manual payment instructions (bank / MoMo outside Paystack) — safe to expose
+    # V1.5.1 launch: set MANUAL_PAYMENT_NUMBER + MANUAL_PAYMENT_PROVIDER in .env
+    MANUAL_PAYMENT_TITLE: str = "Pay by mobile money or bank transfer"
+    MANUAL_PAYMENT_NUMBER: str = ""
+    MANUAL_PAYMENT_PROVIDER: str = "MTN Mobile Money"
+    MANUAL_PAYMENT_ACCOUNT_NAME: str = ""
+    MANUAL_PAYMENT_ACCOUNT_NUMBER: str = ""
+    MANUAL_PAYMENT_BANK_NAME: str = ""
+    # Legacy aliases — used as fallback when MANUAL_PAYMENT_NUMBER is empty
+    MANUAL_PAYMENT_MOMO_NUMBER: str = ""
+    MANUAL_PAYMENT_MOMO_NAME: str = ""
+    MANUAL_PAYMENT_INSTRUCTIONS: str = (
+        "Transfer the exact plan amount, then submit your transaction "
+        "reference. Access is granted only after an admin verifies payment."
+    )
+    # Public voucher lookup (unauthenticated) — per-IP fixed window
+    VOUCHER_LOOKUP_ATTEMPTS: int = 10
+    VOUCHER_LOOKUP_WINDOW_SECONDS: int = 60
 
     model_config = {
         "env_file": ".env",
         "env_file_encoding": "utf-8",
         "case_sensitive": True,
+        # Forbid unknown env keys so a second/incomplete Settings cannot silently
+        # diverge — and so tests catch .env keys missing from this class.
+        "extra": "forbid",
     }
 
     def __init__(self, **kwargs):

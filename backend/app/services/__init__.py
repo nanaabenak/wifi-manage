@@ -8,12 +8,15 @@ from app.services import (
     devices,
     enforcement,
     notifications,
+    payment_state,
     payments,
     plans,
     provisioning,
+    subscription_alerts,
     subscriptions,
     usage,
     usage_sync,
+    voucher_lookup,
 )
 
 __all__ = [
@@ -24,10 +27,13 @@ __all__ = [
     "devices",
     "enforcement",
     "notifications",
+    "payment_state",
     "payments",
     "plans",
     "provisioning",
+    "subscription_alerts",
     "subscriptions",
     "usage",
     "usage_sync",
+    "voucher_lookup",
 ]

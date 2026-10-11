@@ -1,4 +1,4 @@
-"""Payment provider stubs — Paystack HTTP not implemented in Agent 7."""
+"""Payment provider stubs and factory."""
 
 from __future__ import annotations
 
@@ -19,16 +19,20 @@ class PaymentInitResult:
 
 class PaymentProvider(ABC):
     @abstractmethod
-    def initialize(self, *, amount: float, email: str, reference: str, currency: str = "GHS") -> PaymentInitResult: ...
+    def initialize(
+        self, *, amount: float, email: str, reference: str, currency: str = "GHS"
+    ) -> PaymentInitResult: ...
 
     @abstractmethod
     def verify_webhook_signature(self, *, body: bytes, signature: str) -> bool: ...
 
 
 class DisabledPaystackProvider(PaymentProvider):
-    def initialize(self, *, amount: float, email: str, reference: str, currency: str = "GHS") -> PaymentInitResult:
+    def initialize(
+        self, *, amount: float, email: str, reference: str, currency: str = "GHS"
+    ) -> PaymentInitResult:
         raise ServiceError(
-            "Paystack is not enabled. Use manual payment or enable PAYSTACK_ENABLED after integration.",
+            "Paystack is not enabled. Use manual payment or enable PAYSTACK_ENABLED.",
             code="paystack_disabled",
             status_code=503,
         )
@@ -38,11 +42,14 @@ class DisabledPaystackProvider(PaymentProvider):
 
 
 def get_payment_provider() -> PaymentProvider:
-    if settings.PAYSTACK_ENABLED:
-        # Live Paystack adapter lands in a later milestone — refuse silent fake success.
+    if not settings.PAYSTACK_ENABLED:
+        return DisabledPaystackProvider()
+    if not settings.PAYSTACK_SECRET_KEY:
         raise ServiceError(
-            "PAYSTACK_ENABLED is true but live Paystack provider is not implemented yet.",
-            code="paystack_not_implemented",
-            status_code=501,
+            "PAYSTACK_ENABLED is true but PAYSTACK_SECRET_KEY is empty",
+            code="paystack_misconfigured",
+            status_code=500,
         )
-    return DisabledPaystackProvider()
+    from app.providers.payments.paystack import PaystackProvider
+
+    return PaystackProvider()

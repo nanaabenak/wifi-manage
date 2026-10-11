@@ -295,7 +295,7 @@ def test_failure_preserves_payment_and_subscription(
         db, payment, actor_type="admin", actor_id=admin.id
     )
 
-    assert payment.status == "confirmed"
+    assert payment.status == "provisioning_failed"
     assert payment.subscription_id == sub.id
     assert db.query(Subscription).filter(Subscription.id == sub.id).one() is sub
     assert sub.status == "pending_provision"

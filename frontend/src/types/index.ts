@@ -244,8 +244,171 @@ export interface LoginResponse {
   must_change_password: boolean;
 }
 
-export interface AuthUser {
-  username: string;
+export interface CustomerLoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface CustomerRegisterRequest {
+  email: string;
+  password: string;
+  full_name?: string;
+  phone?: string;
+}
+
+export interface CustomerTokenResponse {
+  access_token: string;
+  token_type: string;
   role: string;
-  must_change_password: boolean;
+  email: string;
+  full_name: string;
+  customer_id: number;
+}
+
+export interface CustomerProfile {
+  id: number;
+  email: string;
+  phone: string | null;
+  full_name: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AuthUser {
+  role: 'admin' | 'customer' | string;
+  /** Admin username or customer email — used for display fallbacks */
+  username: string;
+  email?: string;
+  full_name?: string;
+  customer_id?: number;
+  must_change_password?: boolean;
+}
+
+// ==================== Customer domain (API shapes) ====================
+export interface CustomerPayment {
+  id: number;
+  customer_id?: number;
+  plan_id: number;
+  subscription_id: number | null;
+  amount: string | number;
+  currency: string;
+  method: string;
+  status: string;
+  transaction_reference: string;
+  paystack_reference?: string | null;
+  manual_reference: string | null;
+  manual_note?: string | null;
+  review_note?: string | null;
+  authorization_url?: string | null;
+  confirmed_at?: string | null;
+  status_changed_at?: string | null;
+  created_at: string;
+}
+
+export interface CustomerSubscription {
+  id: number;
+  customer_id?: number;
+  plan_id: number;
+  service_type: string;
+  status: string;
+  provisioning_state?: string;
+  quota_mb: number | null;
+  used_mb: string | number | null;
+  remaining_mb?: string | number | null;
+  max_devices?: number;
+  starts_at: string | null;
+  ends_at: string | null;
+  created_at?: string;
+  last_error?: string | null;
+}
+
+export interface UsageSummary {
+  subscription_id: number;
+  quota_mb: number | null;
+  used_mb: number;
+  remaining_mb: number | null;
+  source: string;
+  live_sync_enabled: boolean;
+  last_synced_at: string | null;
+  message: string | null;
+}
+
+export interface UsageSnapshot {
+  id: number;
+  subscription_id: number;
+  captured_at: string;
+  used_mb: string | number;
+  source: string;
+}
+
+export interface AccessState {
+  subscription_id: number;
+  status: string;
+  is_usable: boolean;
+  reasons: string[];
+  quota_mb: number | null;
+  used_mb: number;
+  remaining_mb: number | null;
+  ends_at: string | null;
+  can_renew: boolean;
+  renew_plan_id: number;
+  device_slots: number;
+  devices_online: number;
+  network_revocation_supported: boolean;
+  client_disconnect_supported: boolean;
+  message: string | null;
+}
+
+export interface SubscriptionDevice {
+  id: number;
+  subscription_id: number;
+  mac_normalized: string;
+  mac_display: string | null;
+  ip_address: string | null;
+  device_name: string | null;
+  status: string;
+  first_seen_at: string;
+  last_seen_at: string;
+  connected_at: string | null;
+  disconnected_at: string | null;
+  total_traffic_mb: string | number;
+}
+
+export interface Plan {
+  id: number;
+  code: string;
+  name: string;
+  description: string | null;
+  service_type: string;
+  price_amount: string | number;
+  currency: string;
+  quota_mb: number | null;
+  validity_hours: number;
+  max_devices: number;
+  allow_custom_voucher_code: boolean;
+  is_published: boolean;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface ManualPaymentInstructions {
+  title: string;
+  payment_number: string | null;
+  payment_provider: string | null;
+  account_name: string | null;
+  account_number: string | null;
+  bank_name: string | null;
+  momo_number: string | null;
+  momo_name: string | null;
+  instructions: string;
+  delivery_sla_hours?: number;
+}
+
+export interface VoucherLookupResult {
+  quota_mb: number | null;
+  used_mb: number;
+  remaining_mb: number | null;
+  expires_at: string | null;
+  status: string;
 }

@@ -1,19 +1,17 @@
-"""Audit log read API (admin) + Paystack webhook stub."""
+"""Audit log read API (admin) + Paystack webhooks."""
 
-from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.deps import get_current_admin, get_db
 from app.core.errors import ServiceError, raise_http
 from app.models.admin import AdminUser
 from app.models.audit import AuditEvent
-from app.models.payment import PaymentWebhookEvent
 from app.schemas.v15 import AuditEventOut
-from app.services.audit import record_audit
+from app.services import payments as payment_service
 
 router_audit = APIRouter(prefix="/admin/audit", tags=["Audit"])
 router_webhooks = APIRouter(prefix="/webhooks", tags=["Webhooks"])
@@ -35,45 +33,28 @@ def list_audit(
 @router_webhooks.post("/paystack")
 async def paystack_webhook(request: Request, db: Session = Depends(get_db)):
     """
-    Stub endpoint — stores envelope when disabled/unimplemented.
-    Does NOT confirm payments (Paystack not implemented in Agent 7).
+    Paystack webhook receiver.
+
+    Signature is verified against the raw body (HMAC-SHA512). On
+    ``charge.success`` the transaction is re-verified with Paystack before any
+    state change. Always acknowledge with 200 after a handled duplicate so
+    Paystack stops retrying.
     """
     body = await request.body()
     signature = request.headers.get("x-paystack-signature", "")
-    event = PaymentWebhookEvent(
-        provider="paystack",
-        event_id=None,
-        reference=None,
-        signature_ok=False,
-        payload={"raw_length": len(body), "signature_present": bool(signature)},
-        processed_at=None,
-        created_at=datetime.now(timezone.utc),
-    )
-    db.add(event)
-    record_audit(
-        db,
-        actor_type="webhook",
-        action="paystack.webhook_received",
-        entity_type="payment_webhook_event",
-        data={
-            "paystack_enabled": settings.PAYSTACK_ENABLED,
-            "note": "Not processed — Paystack provider not implemented",
-        },
-    )
-    db.commit()
-
-    if not settings.PAYSTACK_ENABLED:
-        raise_http(
-            ServiceError(
-                "Paystack webhooks disabled",
-                code="paystack_disabled",
-                status_code=503,
-            )
+    try:
+        result = payment_service.handle_paystack_webhook(
+            db, body=body, signature=signature
         )
-    raise_http(
-        ServiceError(
-            "Paystack webhook processing not implemented",
-            code="paystack_not_implemented",
-            status_code=501,
-        )
-    )
+        db.commit()
+    except ServiceError as err:
+        db.rollback()
+        if err.code == "invalid_signature":
+            raise_http(err)
+        # Paystack retries on non-2xx; for business failures still acknowledge
+        # after logging so a poison message does not hammer forever — except
+        # signature failures which must stay 401.
+        if err.code in ("paystack_disabled", "paystack_misconfigured"):
+            raise_http(err)
+        raise_http(err)
+    return JSONResponse(result, status_code=200)

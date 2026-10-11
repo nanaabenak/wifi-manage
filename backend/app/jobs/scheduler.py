@@ -19,12 +19,14 @@ from typing import Callable, Optional
 from app.core.config import settings
 from app.jobs.base import JobHandler, run_job
 from app.jobs.handlers import (
+    ALERTS_JOB_NAME,
     EXPIRY_JOB_NAME,
     QUOTA_JOB_NAME,
     STA_SYNC_JOB,
     expiry_scan_handler,
     quota_enforcer_handler,
     sta_sync_handler,
+    subscription_alerts_handler,
 )
 
 logger = logging.getLogger("app.jobs.scheduler")
@@ -54,6 +56,11 @@ def default_jobs() -> list[ScheduledJob]:
         ScheduledJob(
             name=QUOTA_JOB_NAME,
             handler=quota_enforcer_handler,
+            interval_seconds=lambda: max(10, settings.EXPIRY_SCAN_SECONDS),
+        ),
+        ScheduledJob(
+            name=ALERTS_JOB_NAME,
+            handler=subscription_alerts_handler,
             interval_seconds=lambda: max(10, settings.EXPIRY_SCAN_SECONDS),
         ),
     ]

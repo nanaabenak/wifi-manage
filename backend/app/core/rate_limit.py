@@ -33,8 +33,12 @@ def _client_key(request: Request, bucket: str) -> str:
     return f"{bucket}:{client}"
 
 
-def check_rate_limit(key: str, *, limit: int, window_seconds: int) -> None:
-    if not settings.AUTH_RATE_LIMIT_ENABLED or limit <= 0:
+def check_rate_limit(
+    key: str, *, limit: int, window_seconds: int, enabled: bool | None = None
+) -> None:
+    if enabled is None:
+        enabled = settings.AUTH_RATE_LIMIT_ENABLED
+    if not enabled or limit <= 0:
         return
     now = time.monotonic()
     cutoff = now - window_seconds
@@ -52,15 +56,25 @@ def check_rate_limit(key: str, *, limit: int, window_seconds: int) -> None:
         _hits[key] = recent
 
 
-def rate_limit(bucket: str, *, limit_attr: str, window_attr: str):
+def rate_limit(
+    bucket: str,
+    *,
+    limit_attr: str,
+    window_attr: str,
+    enabled_attr: str = "AUTH_RATE_LIMIT_ENABLED",
+):
     """Dependency factory reading limits from settings at call time."""
 
     def _dep(request: Request) -> None:
+        enabled = bool(getattr(settings, enabled_attr, True))
         limit = getattr(settings, limit_attr)
         window = getattr(settings, window_attr)
         try:
             check_rate_limit(
-                _client_key(request, bucket), limit=limit, window_seconds=window
+                _client_key(request, bucket),
+                limit=limit,
+                window_seconds=window,
+                enabled=enabled,
             )
         except ServiceError as err:
             raise_http(err)
@@ -84,4 +98,10 @@ password_reset_rate_limit = rate_limit(
     "auth_password_reset",
     limit_attr="AUTH_PASSWORD_RESET_ATTEMPTS",
     window_attr="AUTH_RATE_LIMIT_WINDOW_SECONDS",
+)
+
+voucher_lookup_rate_limit = rate_limit(
+    "voucher_lookup",
+    limit_attr="VOUCHER_LOOKUP_ATTEMPTS",
+    window_attr="VOUCHER_LOOKUP_WINDOW_SECONDS",
 )

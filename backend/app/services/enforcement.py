@@ -41,6 +41,7 @@ from app.models.subscription_device import ONLINE_DEVICE_STATUSES, SubscriptionD
 from app.providers.network import CapabilityDisabled, ProviderError, get_network_provider
 from app.services.audit import record_audit
 from app.services.notifications import create_notification
+from app.services.payment_state import money_is_verified
 from app.services.provisioning import ProvisioningState, provisioning_state
 
 logger = logging.getLogger("app.services.enforcement")
@@ -517,7 +518,7 @@ def restore_access(
         if subscription.payment_id
         else None
     )
-    if payment is None or payment.status != "confirmed":
+    if payment is None or not money_is_verified(payment):
         return RestoreResult(
             False,
             "payment_unconfirmed",

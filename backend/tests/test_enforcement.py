@@ -149,9 +149,10 @@ def make_subscription(
             amount=plan.price_amount,
             currency=plan.currency,
             method="manual",
-            status="confirmed",
+            status="verified",
             confirmed_at=now,
             manual_reference=f"ref-{sub.id}",
+            transaction_reference=f"tx-{sub.id}",
             idempotency_key=f"key-{sub.id}",
             subscription_id=sub.id,
         )
@@ -511,7 +512,7 @@ def test_restoration_refuses_when_the_provider_cannot_find_the_credential(
 def test_restoration_refuses_on_a_payment_record_alone(db, customer, voucher_plan, provider):
     sub = make_subscription(db, customer, voucher_plan, status="pending_provision")
     payment = db.query(Payment).filter(Payment.id == sub.payment_id).one()
-    payment.status = "pending_review"
+    payment.status = "pending"
     db.flush()
 
     result = restore_access(db, sub)

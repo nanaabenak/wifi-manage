@@ -175,6 +175,7 @@ Admin job endpoints and their authorization are covered in `tests/test_v15_api.p
 | Disconnect unsupported | `supported=False`, device status untouched |
 | Disconnect enabled | kick attempted, device `disconnect_requested` |
 | Expiry / quota jobs | enforce with no request involved; each scans only its own condition |
+| Soft alert job (`subscription_alerts`) | quota_warning/critical/danger + expiry_approaching; idempotent; no status change |
 | Repeated scan | second scan enforces nothing |
 | Successful restoration | verified read-back → `active`, `access_restored` notification |
 | Failed restoration (absent credential) | refused **and** demoted to `pending_provision` / FAILED |
@@ -189,6 +190,22 @@ Admin job endpoints and their authorization are covered in `tests/test_v15_api.p
 
 Endpoint behaviour and authorization are covered in `tests/test_v15_api.py`
 (`test_enforcement_endpoints`, plus device limit/release in the pipeline test).
+
+---
+
+## 5d. Payment state machine (`tests/test_payment_state.py`)
+
+| Case | Expect |
+| --- | --- |
+| Happy path | PENDING→…→COMPLETED; subscription stays `pending_provision` (not ACTIVE) |
+| VERIFIED without subscription | legal; zero subscription rows |
+| Invalid transitions | `409 invalid_state`; status unchanged |
+| Same-status no-op | no duplicate audit transition |
+| REJECTED / FAILED / PROVISIONING_FAILED→retry | terminals and retry edge work |
+| Draft before VERIFIED | refused (`not_verified`) |
+| Same `transaction_reference` | returns existing row |
+| Same `idempotency_key` | returns existing row |
+| Audit trail | every step has from/to, timestamp, actor |
 
 ---
 
